@@ -1,8 +1,0 @@
-name: probe
-on: push
-jobs:
-  hi:
-    runs-on: ubuntu-latest
-    steps:
-      - run: ls -la /dev/kvm; nproc; df -h /
-
