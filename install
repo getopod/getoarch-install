@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# getoarch network installer.
+# Boot any Arch Linux live ISO, get online (iwctl for Wi-Fi), then run:
+#
+#   bash <(curl -fsSL https://raw.githubusercontent.com/getopod/getoarch-install/main/install)
+#
+# Optional: pass an unattended config file as the first argument.
+# Installs the same pinned package versions as the getoarch ISO, from the
+# Arch Linux Archive; AUR packages are built from the same pinned commits.
+set -euo pipefail
+BASE=${GETOARCH_BASE:-https://raw.githubusercontent.com/getopod/getoarch-install/main}
+D=/tmp/getoarch-net
+[[ $EUID -eq 0 ]] || { echo "run as root (the Arch live ISO logs you in as root)"; exit 1; }
+command -v pacstrap >/dev/null || { echo "run this from an Arch Linux live ISO"; exit 1; }
+
+echo "==> downloading getoarch"
+rm -rf "$D"; mkdir -p "$D/root"
+curl -fsSL "$BASE/getoarch-netinstall.tar.zst" -o "$D/bundle.tar.zst"
+want=$(curl -fsSL "$BASE/getoarch-netinstall.sha256")
+echo "$want  $D/bundle.tar.zst" | sha256sum -c --quiet || { echo "checksum mismatch - aborting"; exit 1; }
+zstd -dcq "$D/bundle.tar.zst" | tar -xf - -C "$D/root"
+echo "==> getoarch $(cat "$D/root/etc/getoarch/archive-date") (package snapshot)"
+
+if [[ -t 0 ]]; then
+    GETOARCH_SRCROOT=$D/root exec bash "$D/root/usr/local/bin/getoarch-install" "$@"
+else
+    GETOARCH_SRCROOT=$D/root exec bash "$D/root/usr/local/bin/getoarch-install" "$@" </dev/tty
+fi
